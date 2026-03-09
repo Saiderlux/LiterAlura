@@ -5,18 +5,26 @@ import com.hectorferreira.literalura.model.DatosResultados;
 import com.hectorferreira.literalura.service.ConsumoAPI;
 import com.hectorferreira.literalura.service.ConvierteDatos;
 
+import com.hectorferreira.literalura.repository.AutorRepository;
+import com.hectorferreira.literalura.model.Autor;
+import java.util.List;
+
 import java.util.InputMismatchException;
 import java.util.Optional;
 import java.util.Scanner;
 
 public class Principal {
-
     private Scanner teclado = new Scanner(System.in);
     private ConsumoAPI consumoAPI = new ConsumoAPI();
     private ConvierteDatos conversor = new ConvierteDatos();
     private final String URL_BASE = "https://gutendex.com/books/?search=";
-    // Scanner para capturar la entrada del usuario
 
+    private AutorRepository autorRepository; // Inyección de dependencia
+
+    // Constructor para que Spring nos pase el repositorio
+    public Principal(AutorRepository autorRepository) {
+        this.autorRepository = autorRepository;
+    }
 
     public void mostrarMenu() {
         var opcion = -1;
@@ -86,7 +94,7 @@ public class Principal {
                 .findFirst();
 
         if (libroBuscado.isPresent()) {
-            System.out.println("\n📚 Libro Encontrado:");
+            System.out.println("\nLibro Encontrado:");
             System.out.println("Título: " + libroBuscado.get().titulo());
 
             // Verificamos si tiene autores antes de mostrar
@@ -113,9 +121,16 @@ public class Principal {
         // Lógica de base de datos pendiente
     }
 
+
     private void listarAutores() {
         System.out.println("Listando todos los autores registrados...\n");
-        // Lógica de base de datos pendiente
+        List<Autor> autores = autorRepository.findAll();
+
+        if (autores.isEmpty()) {
+            System.out.println("Aún no hay autores registrados en la base de datos.");
+        } else {
+            autores.forEach(System.out::println);
+        }
     }
 
     private void buscarAutoresVivos() {
@@ -123,8 +138,16 @@ public class Principal {
         try {
             var anio = teclado.nextInt();
             teclado.nextLine();
-            System.out.println("Buscando autores vivos en el año: " + anio + "...\n");
-            // Lógica de base de datos pendiente
+
+            List<Autor> autoresVivos = autorRepository.buscarAutoresVivosEnAnio(anio);
+
+            if (autoresVivos.isEmpty()) {
+                System.out.println("No se encontraron autores vivos registrados en el año " + anio);
+            } else {
+                System.out.println("Autores vivos en el año " + anio + ":");
+                autoresVivos.forEach(System.out::println);
+            }
+
         } catch (InputMismatchException e) {
             System.out.println("Error: Ingrese un año válido en formato numérico.");
             teclado.nextLine();
@@ -139,3 +162,6 @@ public class Principal {
     }
 
 }
+
+
+
