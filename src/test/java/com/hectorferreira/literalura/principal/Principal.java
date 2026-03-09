@@ -1,12 +1,22 @@
 package com.hectorferreira.literalura.principal;
 
+import com.hectorferreira.literalura.model.DatosLibro;
+import com.hectorferreira.literalura.model.DatosResultados;
+import com.hectorferreira.literalura.service.ConsumoAPI;
+import com.hectorferreira.literalura.service.ConvierteDatos;
+
 import java.util.InputMismatchException;
+import java.util.Optional;
 import java.util.Scanner;
 
 public class Principal {
 
-    // Scanner para capturar la entrada del usuario
     private Scanner teclado = new Scanner(System.in);
+    private ConsumoAPI consumoAPI = new ConsumoAPI();
+    private ConvierteDatos conversor = new ConvierteDatos();
+    private final String URL_BASE = "https://gutendex.com/books/?search=";
+    // Scanner para capturar la entrada del usuario
+
 
     public void mostrarMenu() {
         var opcion = -1;
@@ -61,12 +71,41 @@ public class Principal {
         }
     }
 
-    // Métodos vacíos (por ahora) donde implementaremos la lógica en los próximos pasos
     private void buscarLibro() {
         System.out.println("Escriba el nombre del libro que desea buscar:");
         var tituloLibro = teclado.nextLine();
-        // Aquí conectaremos la ConsumoAPI y ConvierteDatos más adelante
-        System.out.println("Buscando información del libro: " + tituloLibro + "...\n");
+
+        // 1. Consumimos la API
+        var json = consumoAPI.obtenerDatos(URL_BASE + tituloLibro.replace(" ", "%20"));
+
+        // 2. Convertimos el JSON al Record DatosResultados
+        var datosBusqueda = conversor.obtenerDatos(json, DatosResultados.class);
+
+        // 3. Obtenemos el primer resultado (como solicita el requerimiento)
+        Optional<DatosLibro> libroBuscado = datosBusqueda.resultados().stream()
+                .findFirst();
+
+        if (libroBuscado.isPresent()) {
+            System.out.println("\n📚 Libro Encontrado:");
+            System.out.println("Título: " + libroBuscado.get().titulo());
+
+            // Verificamos si tiene autores antes de mostrar
+            if (!libroBuscado.get().autores().isEmpty()) {
+                System.out.println("Autor: " + libroBuscado.get().autores().get(0).nombre());
+            }
+
+            // Verificamos si tiene idiomas
+            if (!libroBuscado.get().idiomas().isEmpty()) {
+                System.out.println("Idioma: " + libroBuscado.get().idiomas().get(0)); // Solo el primer idioma
+            }
+            System.out.println("Descargas: " + libroBuscado.get().numeroDescargas());
+            System.out.println("--------------------------------------\n");
+
+            // TODO: Aquí agregaremos la lógica para guardar en la Base de Datos en el siguiente paso
+
+        } else {
+            System.out.println("No se encontró ningún libro con ese título.\n");
+        }
     }
 
     private void listarLibros() {
