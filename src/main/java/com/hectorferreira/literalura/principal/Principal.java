@@ -2,6 +2,8 @@ package com.hectorferreira.literalura.principal;
 
 import com.hectorferreira.literalura.model.DatosLibro;
 import com.hectorferreira.literalura.model.DatosResultados;
+import com.hectorferreira.literalura.model.Libro;
+import com.hectorferreira.literalura.repository.LibroRepository;
 import com.hectorferreira.literalura.service.ConsumoAPI;
 import com.hectorferreira.literalura.service.ConvierteDatos;
 
@@ -19,11 +21,13 @@ public class Principal {
     private ConvierteDatos conversor = new ConvierteDatos();
     private final String URL_BASE = "https://gutendex.com/books/?search=";
 
-    private AutorRepository autorRepository; // Inyección de dependencia
+    private AutorRepository autorRepository;
+    private LibroRepository libroRepository; // Nuevo atributo
 
-    // Constructor para que Spring nos pase el repositorio
-    public Principal(AutorRepository autorRepository) {
+    // Actualizamos el constructor
+    public Principal(AutorRepository autorRepository, LibroRepository libroRepository) {
         this.autorRepository = autorRepository;
+        this.libroRepository = libroRepository;
     }
 
     public void mostrarMenu() {
@@ -83,33 +87,36 @@ public class Principal {
         System.out.println("Escriba el nombre del libro que desea buscar:");
         var tituloLibro = teclado.nextLine();
 
-        // 1. Consumimos la API
         var json = consumoAPI.obtenerDatos(URL_BASE + tituloLibro.replace(" ", "%20"));
-
-        // 2. Convertimos el JSON al Record DatosResultados
         var datosBusqueda = conversor.obtenerDatos(json, DatosResultados.class);
 
-        // 3. Obtenemos el primer resultado (como solicita el requerimiento)
         Optional<DatosLibro> libroBuscado = datosBusqueda.resultados().stream()
                 .findFirst();
 
         if (libroBuscado.isPresent()) {
-            System.out.println("\nLibro Encontrado:");
-            System.out.println("Título: " + libroBuscado.get().titulo());
+            System.out.println("\n Libro Encontrado:");
+            DatosLibro datos = libroBuscado.get();
+            System.out.println("Título: " + datos.titulo());
 
-            // Verificamos si tiene autores antes de mostrar
-            if (!libroBuscado.get().autores().isEmpty()) {
-                System.out.println("Autor: " + libroBuscado.get().autores().get(0).nombre());
+            // Si el libro tiene autores, los guardamos en la BD
+            Autor autor = null;
+            if (!datos.autores().isEmpty()) {
+                System.out.println("Autor: " + datos.autores().get(0).nombre());
+                autor = new Autor(datos.autores().get(0));
+                // Guardamos el autor en la BD primero
+                autorRepository.save(autor);
             }
 
-            // Verificamos si tiene idiomas
-            if (!libroBuscado.get().idiomas().isEmpty()) {
-                System.out.println("Idioma: " + libroBuscado.get().idiomas().get(0)); // Solo el primer idioma
+            if (!datos.idiomas().isEmpty()) {
+                System.out.println("Idioma: " + datos.idiomas().get(0));
             }
-            System.out.println("Descargas: " + libroBuscado.get().numeroDescargas());
+            System.out.println("Descargas: " + datos.numeroDescargas());
             System.out.println("--------------------------------------\n");
 
-            // TODO: Aquí agregaremos la lógica para guardar en la Base de Datos en el siguiente paso
+            // Guardamos el libro en la BD relacionándolo con su autor
+            Libro libro = new Libro(datos, autor);
+            libroRepository.save(libro);
+            System.out.println("✅ Libro guardado en la base de datos exitosamente.");
 
         } else {
             System.out.println("No se encontró ningún libro con ese título.\n");
@@ -118,9 +125,14 @@ public class Principal {
 
     private void listarLibros() {
         System.out.println("Listando todos los libros registrados en la base de datos...\n");
-        // Lógica de base de datos pendiente
-    }
+        List<Libro> libros = libroRepository.findAll();
 
+        if (libros.isEmpty()) {
+            System.out.println("Aún no hay libros registrados en la base de datos.");
+        } else {
+            libros.forEach(System.out::println);
+        }
+    }
 
     private void listarAutores() {
         System.out.println("Listando todos los autores registrados...\n");
@@ -155,10 +167,25 @@ public class Principal {
     }
 
     private void listarLibrosPorIdioma() {
-        System.out.println("Ingrese las siglas del idioma para buscar los libros (ej. es, en, fr, pt):");
+        System.out.println("""
+                Ingrese el idioma para buscar los libros:
+                es - Español
+                en - Inglés
+                fr - Francés
+                pt - Portugués
+                """);
         var idioma = teclado.nextLine();
-        System.out.println("Buscando libros en el idioma: " + idioma + "...\n");
-        // Lógica de base de datos pendiente
+
+        List<Libro> librosPorIdioma = libroRepository.findByIdioma(idioma);
+
+        if (librosPorIdioma.isEmpty()) {
+            System.out.println("No se encontraron libros registrados en ese idioma.\n");
+        } else {
+            System.out.println("\n Libros encontrados en el idioma '" + idioma + "':");
+            librosPorIdioma.forEach(System.out::println);
+
+            System.out.println("\nTotal de libros encontrados en este idioma: " + librosPorIdioma.size() + "\n");
+        }
     }
 
 }
