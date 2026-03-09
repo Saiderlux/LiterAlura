@@ -7,12 +7,16 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 import com.hectorferreira.literalura.principal.Principal;
 import com.hectorferreira.literalura.repository.AutorRepository;
+import com.hectorferreira.literalura.repository.LibroRepository;
 
 @SpringBootApplication
 public class LiteraluraApplication implements CommandLineRunner {
 
 	@Autowired
-	private AutorRepository autorRepository; // Inyectamos el repositorio aquí
+	private AutorRepository autorRepository; // agregamos el repositorio de autores
+
+	@Autowired
+	private LibroRepository libroRepository; // Agregamos el repositorio de libros
 
 	public static void main(String[] args) {
 		SpringApplication.run(LiteraluraApplication.class, args);
@@ -20,8 +24,8 @@ public class LiteraluraApplication implements CommandLineRunner {
 
 	@Override
 	public void run(String... args) throws Exception {
-		// Pasamos el repositorio al crear Principal
-		Principal principal = new Principal(autorRepository);
+		// Pasamos ambos repositorios al crear Principal
+		Principal principal = new Principal(autorRepository, libroRepository);
 		principal.mostrarMenu();
 	}
 }
