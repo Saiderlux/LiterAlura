@@ -45,6 +45,8 @@ public class Principal {
                     3 - Listar autores registrados
                     4 - Buscar autores vivos en determinado año
                     5 - Listar libros por idioma
+                    6 - Buscar autor por nombre
+                    7 - Top 10 libros más descargados
                     0 - Salir
                     ======================================
                     """;
@@ -70,6 +72,12 @@ public class Principal {
                     case 5:
                         listarLibrosPorIdioma();
                         break;
+                    case 6: // Nueva opción
+                        buscarAutorPorNombre();
+                        break;
+                    case 7:
+                        top10LibrosMasDescargados();
+                        break;
                     case 0:
                         System.out.println("Cerrando la aplicación Literaluta... ¡Hasta pronto!");
                         break;
@@ -94,17 +102,33 @@ public class Principal {
                 .findFirst();
 
         if (libroBuscado.isPresent()) {
-            System.out.println("\n Libro Encontrado:");
             DatosLibro datos = libroBuscado.get();
+
+            // 1. Verificamos si el LIBRO ya existe en la base de datos
+            Optional<Libro> libroExistente = libroRepository.findByTituloIgnoreCase(datos.titulo());
+
+            if (libroExistente.isPresent()) {
+                System.out.println("\n⚠️ El libro '" + datos.titulo() + "' ya está registrado en la base de datos.");
+                return; // Detiene la ejecución del método para no duplicar
+            }
+
+            System.out.println("\n📚 Libro Encontrado:");
             System.out.println("Título: " + datos.titulo());
 
-            // Si el libro tiene autores, los guardamos en la BD
             Autor autor = null;
             if (!datos.autores().isEmpty()) {
-                System.out.println("Autor: " + datos.autores().get(0).nombre());
-                autor = new Autor(datos.autores().get(0));
-                // Guardamos el autor en la BD primero
-                autorRepository.save(autor);
+                var datosAutor = datos.autores().get(0);
+                System.out.println("Autor: " + datosAutor.nombre());
+
+                // 2. Verificamos si el AUTOR ya existe en la base de datos
+                Optional<Autor> autorExistente = autorRepository.findByNombreIgnoreCase(datosAutor.nombre());
+
+                if (autorExistente.isPresent()) {
+                    autor = autorExistente.get(); // Reutilizamos el autor existente
+                } else {
+                    autor = new Autor(datosAutor);
+                    autor = autorRepository.save(autor); // Guardamos el nuevo autor
+                }
             }
 
             if (!datos.idiomas().isEmpty()) {
@@ -113,7 +137,7 @@ public class Principal {
             System.out.println("Descargas: " + datos.numeroDescargas());
             System.out.println("--------------------------------------\n");
 
-            // Guardamos el libro en la BD relacionándolo con su autor
+            // Guardamos el libro relacionándolo con el autor (nuevo o existente)
             Libro libro = new Libro(datos, autor);
             libroRepository.save(libro);
             System.out.println("✅ Libro guardado en la base de datos exitosamente.");
@@ -185,6 +209,36 @@ public class Principal {
             librosPorIdioma.forEach(System.out::println);
 
             System.out.println("\nTotal de libros encontrados en este idioma: " + librosPorIdioma.size() + "\n");
+        }
+    }
+
+    private void top10LibrosMasDescargados() {
+        System.out.println("\nTop 10 libros más descargados registrados en la base de datos:");
+
+        List<Libro> top10 = libroRepository.findTop10ByOrderByNumeroDescargasDesc();
+
+        if (top10.isEmpty()) {
+            System.out.println("Aún no hay libros registrados en la base de datos.");
+        } else {
+            top10.forEach(System.out::println);
+        }
+        System.out.println("--------------------------------------\n");
+    }
+
+    private void buscarAutorPorNombre() {
+        System.out.println("Ingrese el nombre del autor que desea buscar:");
+        var nombreAutor = teclado.nextLine();
+
+        Optional<Autor> autorBuscado = autorRepository.findFirstByNombreContainingIgnoreCase(nombreAutor);
+
+        if (autorBuscado.isPresent()) {
+            System.out.println("\n✅ Autor Encontrado:");
+            System.out.println("Nombre: " + autorBuscado.get().getNombre());
+            System.out.println("Año de Nacimiento: " + autorBuscado.get().getFechaDeNacimiento());
+            System.out.println("Año de Fallecimiento: " + (autorBuscado.get().getFechaDeFallecimiento() != null ? autorBuscado.get().getFechaDeFallecimiento() : "Aún vivo o desconocido"));
+            System.out.println("--------------------------------------\n");
+        } else {
+            System.out.println("No se encontró ningún autor con el nombre '" + nombreAutor + "' en la base de datos.\n");
         }
     }
 
